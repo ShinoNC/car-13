@@ -1,0 +1,119 @@
+<!doctype html><meta charset=utf-8>
+<style>
+@font-face{font-family:Cinzel;src:url(../game/fonts/Cinzel.ttf)}
+@font-face{font-family:'Josefin Sans';src:url(../game/fonts/JosefinSans.ttf)}
+html,body{margin:0;background:#071216}canvas{display:block}
+</style>
+<canvas id=c></canvas>
+<script src="../game/js/logic.js"></script>
+<script src="../game/js/art.js"></script>
+<script>
+const A=Car13Art,L=Car13Logic,cvs=document.getElementById('c'),c=cvs.getContext('2d');
+const sheet=+(new URLSearchParams(location.search).get('sheet')||1);
+function run(mut){const s=L.newRun(L.makeShift(1));if(mut)mut(s);return s}
+const base=()=>run();
+const revealed=()=>run(s=>{s.items.wrench=s.items.uv=true;s.suitcaseOpen=true;s.uvOnMirror=true;Object.keys(s.seen).forEach(k=>s.seen[k]=true)});
+const locksOpen=()=>run(s=>{s.items.wrench=s.items.uv=s.items.breakerKey=s.items.keycard=true;s.suitcaseOpen=true;s.uvOnMirror=true;s.locks=[true,true,false];Object.keys(s.seen).forEach(k=>s.seen[k]=true)});
+function cabinCanvas(s,o={}){const x=document.createElement('canvas');x.width=1280;x.height=760;const g=x.getContext('2d');
+ A.shaftBackdrop(g,1280,760,3.7);
+ if(o.tilt){g.translate(640,400);g.rotate(o.tilt*Math.PI/180);g.translate(-640,-400)}
+ A.cabin(g,s,Object.assign({t:3.7,dialValue:1,keyEntry:[4,7]},o));return x}
+const IMG={
+ base:cabinCanvas(base()),
+ revealed:cabinCanvas(revealed()),
+ locks:cabinCanvas(locksOpen()),
+ free:cabinCanvas(run(s=>{Object.assign(s,locksOpen());s.eli='free'})),
+ c2:cabinCanvas(run(s=>s.cables=2),{tilt:-3.5}),
+ c1:cabinCanvas(run(s=>{s.cables=1;s.suitcaseOpen=true;s.uvOnMirror=true}),{tilt:6.5}),
+ lobby:cabinCanvas(run(s=>{Object.assign(s,locksOpen());s.eli='free';s.locks=[1,1,1].map(Boolean);s.ending='lobby';s.keysIn={left:true,right:true}}),{gateOpen:1,dest:'lobby',leverPulled:'lobby'}),
+ roof:cabinCanvas(run(s=>{Object.assign(s,locksOpen());s.eli='free';s.locks=[1,1,1].map(Boolean);s.ending='roof';s.keysIn={left:true,right:true}}),{gateOpen:1,dest:'roof',leverPulled:'roof'}),
+};
+{const x=document.createElement('canvas');x.width=1280;x.height=760;A.shaftBackdrop(x.getContext('2d'),1280,760,3.7);IMG.shaft=x}
+function setup(w,h,title,sub){cvs.width=w;cvs.height=h;c.fillStyle='#071216';c.fillRect(0,0,w,h);
+ A.text(c,title,40,48,42,'#FFFFFF',{font:A.SERIF,weight:800,align:'left',spacing:2});
+ A.text(c,sub,42,92,22,'#FFFFFF',{weight:700,align:'left'});
+ c.fillStyle='#D4A853';c.fillRect(40,112,w-80,3)}
+function cell(x,y,w,h,label,draw){c.save();c.fillStyle='#0E242B';c.fillRect(x,y,w,h);c.strokeStyle='#D4A853';c.lineWidth=2;c.strokeRect(x,y,w,h);
+ c.beginPath();c.rect(x+2,y+2,w-4,h-52);c.clip();draw(x+2,y+2,w-4,h-52);c.restore();
+ c.fillStyle='#071216';c.fillRect(x+2,y+h-50,w-4,48);
+ A.text(c,label,x+w/2,y+h-25,21,'#FFFFFF',{weight:800,spacing:1})}
+function fit(img,sx,sy,sw,sh){return(x,y,w,h)=>{const k=Math.min(w/sw,h/sh),dw=sw*k,dh=sh*k;
+ c.fillStyle='#04090C';c.fillRect(x,y,w,h);c.drawImage(img,sx,sy,sw,sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh)}}
+function grid(items,cols,top=135,gap=18,bottom=30){const w=(cvs.width-80-gap*(cols-1))/cols,rows=Math.ceil(items.length/cols);
+ const h=(cvs.height-top-bottom-gap*(rows-1))/rows;
+ items.forEach((it,i)=>cell(40+(i%cols)*(w+gap),top+Math.floor(i/cols)*(h+gap),w,h,it[0],it[1]))}
+const crop=(img,x,y,w,h)=>fit(img,x,y,w,h), full=img=>fit(img,0,0,1280,760);
+
+if(sheet===1){setup(1920,1900,'CAR 13 — ASSET SHEET 1','ENVIRONMENT · CABIN STATES · DESTINATIONS  ·  all art drawn in code, rendered from the live game');
+ grid([
+ ['SHAFT BACKDROP',full(IMG.shaft)],['CABIN · 3 CABLES',full(IMG.base)],
+ ['CABIN · 2 CABLES · TILT -3.5°',full(IMG.c2)],['CABIN · 1 CABLE · ALARM +6.5°',full(IMG.c1)],
+ ['GATE OPEN · LOBBY 01',full(IMG.lobby)],['GATE OPEN · ROOF 13',full(IMG.roof)],
+ ],2)}
+else if(sheet===2){setup(1920,1560,'CAR 13 — ASSET SHEET 2','LOCKS · CLUES · INTERACTIVE PROPS');
+ grid([
+ ['LOCK 1 · BRASS DIAL BOX',crop(IMG.base,272,360,205,200)],
+ ['LOCK 1 · OPEN BREAKER CABINET',crop(IMG.locks,272,360,205,200)],
+ ['LOCK 2 · KEYPAD / CONTROL BOARD',crop(IMG.base,806,178,208,370)],
+ ['LOCK 3 · SCISSOR GATE CLOSED',crop(IMG.base,492,138,296,430)],
+ ['CRACKED MIRROR · DARK',crop(IMG.base,268,152,192,196)],
+ ['CRACKED MIRROR · UV DIGIT',crop(IMG.revealed,268,152,192,196)],
+ ['CROWN MEDALLION + TRANSOM',crop(IMG.base,535,132,210,105)],
+ ['SERVICE BELL + DIGIT PLATE',crop(IMG.base,742,140,100,150)],
+ ['ANCHOR CARPET MEDALLION',crop(IMG.base,520,535,240,135)],
+ ['DRIVE LEVER',crop(IMG.locks,735,395,120,150)],
+ ['GATE OPEN · LOBBY',crop(IMG.lobby,492,138,296,430)],
+ ['GATE OPEN · ROOF',crop(IMG.roof,492,138,296,430)],
+ ],4)}
+else if(sheet===3){setup(1920,1560,'CAR 13 — ASSET SHEET 3','ELI VANCE · FURNITURE · ROOM DRESSING');
+ const head=mood=>(x,y,w,h)=>{c.fillStyle='#17383E';c.fillRect(x,y,w,h);c.save();c.translate(x+w/2,y+h/2);c.scale(1.9,1.9);A.eliHead(c,0,0,3.7,mood);c.restore()};
+ grid([
+ ['ELI · PINNED UNDER GRILLE',crop(IMG.base,20,420,540,330)],
+ ['ELI · FREE · SPLINTED LEG',crop(IMG.free,20,420,580,330)],
+ ['ELI HEAD · HURT',head('hurt')],
+ ['ELI HEAD · FREE',head('free')],
+ ['ELI HEAD · OUT',head('out')],
+ ['TOOL CHEST E. VANCE',crop(IMG.base,25,515,190,210)],
+ ['SUITCASE · LOCKED + WRENCH',crop(IMG.base,830,520,340,210)],
+ ['SUITCASE · OPEN · YELLOW CARD',crop(IMG.revealed,830,520,340,210)],
+ ['PHONE BOX',crop(IMG.base,1045,225,190,240)],
+ ['INTERCOM',crop(IMG.base,35,215,185,215)],
+ ['CEILING DOME + FROSTED GLASS',crop(IMG.base,330,15,620,145)],
+ ['SCONCE + TEAL / MAHOGANY WALL',crop(IMG.base,150,135,190,250)],
+ ['CHECKER MARBLE FLOOR',crop(IMG.base,250,545,760,200)],
+ ['UV TORCH ON MARBLE',crop(IMG.base,390,565,190,150)],
+ ['SHAFT THROAT THROUGH GATE',crop(IMG.base,500,150,280,410)],
+ ['FALLEN GRILLE',crop(IMG.base,330,580,260,160)],
+ ],4)}
+else if(sheet===4){setup(1920,1560,'CAR 13 — ASSET SHEET 4','ITEMS · EMBLEMS · HUD · MATERIALS · PALETTE');
+ const icon=fn=>(x,y,w,h)=>{c.fillStyle='#17383E';c.fillRect(x,y,w,h);fn(x+w/2,y+h/2,w,h)};
+ const cable=n=>(x,y,w,h)=>{c.fillStyle='#0C1E22';c.fillRect(x,y,w,h);const s=base();s.cables=n;s.timeLeft=n<=1?40:180;
+   A.cableDiagram(c,s,x+w/2-130,y+18,260,h-36,3.7)};
+ const palette=(x,y,w,h)=>{const cols=[['TEAL','#17383E'],['BRASS','#D4A853'],['CREAM','#F4E8CF'],['CRIMSON','#9E2430'],['UV','#B98CFF'],['WOOD','#5A3220'],['BLUE','#5FB4FF'],['YELLOW','#FFD34D']];
+  cols.forEach((p,i)=>{const cw=w/4,ch=h/2,px=x+(i%4)*cw,py=y+Math.floor(i/4)*ch;c.fillStyle=p[1];c.fillRect(px,py,cw,ch);
+   A.text(c,p[0],px+cw/2,py+ch/2-12,19,i===0||i===3||i===5?'#FFFFFF':'#000000',{weight:800});
+   A.text(c,p[1],px+cw/2,py+ch/2+16,17,i===0||i===3||i===5?'#FFFFFF':'#000000',{weight:800})})};
+ grid([
+ ['WRENCH',icon((x,y)=>A.iconWrench(c,x,y,210))],
+ ['UV TORCH · LIT',icon((x,y)=>A.iconUV(c,x,y,210,true))],
+ ['UV TORCH · UNLIT',icon((x,y)=>A.iconUV(c,x,y,210,false))],
+ ['BREAKER KEY',icon((x,y)=>A.iconKey(c,x,y,210))],
+ ['GATE KEYCARD',icon((x,y)=>A.iconCard(c,x,y,300,false))],
+ ['MASTER PASSCARD 13',icon((x,y)=>A.iconCard(c,x,y,300,true))],
+ ['CROWN EMBLEM',icon((x,y)=>A.crown(c,x,y,190,'#F2D58A'))],
+ ['ANCHOR EMBLEM',icon((x,y)=>A.anchor(c,x,y,190,'#F6DE9C'))],
+ ['BELL',icon((x,y)=>A.bellIcon(c,x,y,190))],
+ ['ROTARY DIAL FACE',icon((x,y,w,h)=>A.dialFace(c,x,y,Math.min(w,h)/2-18,1,{}))],
+ ['LOCK BADGES',icon((x,y)=>{A.lockBadge(c,x-150,y-55,1,false,'LOCK 1');A.lockBadge(c,x-150,y+15,2,false,'LOCK 2');A.lockBadge(c,x-150,y+85,3,true,'OPEN')})],
+ ['CABLE DIAGRAM · 3/3',cable(3)],
+ ['CABLE DIAGRAM · 2/3',cable(2)],
+ ['CABLE DIAGRAM · 1/3',cable(1)],
+ ['CABLE DIAGRAM · 0/3',cable(0)],
+ ['BRASS PLATE',icon((x,y)=>A.brassPlate(c,x-150,y-75,300,150,12))],
+ ['MAHOGANY', (x,y,w,h)=>A.wood(c,x,y,w,h,7,false)],
+ ['UI PANEL + DECO CORNERS',(x,y,w,h)=>{c.fillStyle='#04090C';c.fillRect(x,y,w,h);A.panel(c,x+35,y+30,w-70,h-60,{});A.text(c,'CAR 13',x+w/2,y+h/2,38,'#FFFFFF',{font:A.SERIF,weight:800})}],
+ ['PALETTE',palette],
+ ['TYPE · CINZEL + JOSEFIN',icon((x,y)=>{A.text(c,'CAR 13',x,y-45,64,'#FFFFFF',{font:A.SERIF,weight:800});A.text(c,'WRONG CODE SNAPS A CABLE',x,y+25,24,'#FFFFFF',{weight:800});A.text(c,'0123456789 · LOCK 1/3',x,y+70,24,'#FFFFFF',{weight:800})})],
+ ],4)}
+window.__done=true;
+</script>
